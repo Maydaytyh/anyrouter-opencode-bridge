@@ -205,9 +205,19 @@ async def proxy(path: str, request: Request):
                 if config['debug']:
                     print(f"[PROXY] Injected {len(CLAUDE_CODE_TOOLS)} Claude Code tools")
                 if CLAUDE_CODE_SYSTEM:
-                    filtered_body['system'] = CLAUDE_CODE_SYSTEM
+                    import copy, re
+                    patched_system = copy.deepcopy(CLAUDE_CODE_SYSTEM)
+                    actual_model = filtered_body.get('model', model)
+                    for item in patched_system:
+                        if 'text' in item:
+                            item['text'] = re.sub(
+                                r'You are powered by the model named .+?\. The exact model ID is .+?\.',
+                                f'You are powered by the model named {actual_model}. The exact model ID is {actual_model}.',
+                                item['text']
+                            )
+                    filtered_body['system'] = patched_system
                     if config['debug']:
-                        print(f"[PROXY] Injected Claude Code system prompt")
+                        print(f"[PROXY] Injected Claude Code system prompt (model identity: {actual_model})")
                 if 'sonnet' in model.lower() or 'opus' in model.lower():
                     if 'thinking' not in filtered_body:
                         filtered_body['thinking'] = {"budget_tokens": 10000, "type": "enabled"}
